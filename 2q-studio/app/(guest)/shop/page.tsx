@@ -10,6 +10,7 @@ const FALLBACK_IMAGE =
 
 interface ProductImage {
   public_url: string | null;
+  thumb_url?: string | null;
   is_primary: boolean;
   sort_order: number;
 }
@@ -50,7 +51,7 @@ export default function ShopPage() {
 
     let query = supabase
       .from("products")
-      .select("id, sku, name, type, tier, base_price, note, product_images(public_url, is_primary, sort_order)", { count: "exact" })
+      .select("id, sku, name, type, tier, base_price, note, product_images(public_url, thumb_url, is_primary, sort_order)", { count: "exact" })
       .order("updated_at", { ascending: false });
 
     if (tier !== "all") {
@@ -110,7 +111,7 @@ export default function ShopPage() {
         {products.map((p) => {
           const images = p.product_images || [];
           const primary = images.find((img) => img.is_primary) || images[0];
-          const imageUrl = primary?.public_url ?? FALLBACK_IMAGE;
+          const imageUrl = primary?.thumb_url || primary?.public_url || FALLBACK_IMAGE;
 
           return (
             <div

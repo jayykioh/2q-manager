@@ -37,8 +37,9 @@ export function ProductForm({ onSuccess, defaultStoreId, stores }: ProductFormPr
         try {
           // Nén full size để preview modal (1200px WebP)
           const compressed = await imageCompression(file, {
-            maxSizeMB: 0.8,
+            maxSizeMB: 0.4,
             maxWidthOrHeight: 1200,
+            initialQuality: 0.82,
             useWebWorker: true,
             fileType: "image/webp",
           });
@@ -84,8 +85,9 @@ export function ProductForm({ onSuccess, defaultStoreId, stores }: ProductFormPr
         let thumbFile: File = file;
         try {
           thumbFile = await imageCompression(file, {
-            maxSizeMB: 0.15,
+            maxSizeMB: 0.07,
             maxWidthOrHeight: 400,
+            initialQuality: 0.78,
             useWebWorker: true,
             fileType: "image/webp",
           });
@@ -93,26 +95,43 @@ export function ProductForm({ onSuccess, defaultStoreId, stores }: ProductFormPr
           thumbFile = file;
         }
 
+        const fullContentType = file.type || "image/webp";
+        const thumbContentType = thumbFile.type || "image/webp";
+
         // --- Upload full variant ---
         const presignFull = await fetch("/api/upload/presign", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ filename: `full_${index}.webp`, contentType: "image/webp", folder: "products" }),
+          body: JSON.stringify({ filename: `full_${index}.webp`, contentType: fullContentType, folder: "products" }),
         });
         if (!presignFull.ok) throw new Error("Failed to get presigned URL (full)");
-        const { url: fullUrl, key: fullKey } = await presignFull.json();
-        const uploadFull = await fetch(fullUrl, { method: "PUT", body: file, headers: { "Content-Type": file.type } });
+        const { url: fullUrl, key: fullKey, cacheControl: fullCacheControl } = await presignFull.json();
+        const uploadFull = await fetch(fullUrl, {
+          method: "PUT",
+          body: file,
+          headers: {
+            "Content-Type": fullContentType,
+            ...(fullCacheControl ? { "Cache-Control": fullCacheControl } : {}),
+          },
+        });
         if (!uploadFull.ok) throw new Error("Failed to upload full image");
 
         // --- Upload thumb variant ---
         const presignThumb = await fetch("/api/upload/presign", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ filename: `thumb_${index}.webp`, contentType: "image/webp", folder: "products" }),
+          body: JSON.stringify({ filename: `thumb_${index}.webp`, contentType: thumbContentType, folder: "products" }),
         });
         if (!presignThumb.ok) throw new Error("Failed to get presigned URL (thumb)");
-        const { url: thumbUrl, key: thumbKey } = await presignThumb.json();
-        const uploadThumb = await fetch(thumbUrl, { method: "PUT", body: thumbFile, headers: { "Content-Type": "image/webp" } });
+        const { url: thumbUrl, key: thumbKey, cacheControl: thumbCacheControl } = await presignThumb.json();
+        const uploadThumb = await fetch(thumbUrl, {
+          method: "PUT",
+          body: thumbFile,
+          headers: {
+            "Content-Type": thumbContentType,
+            ...(thumbCacheControl ? { "Cache-Control": thumbCacheControl } : {}),
+          },
+        });
         if (!uploadThumb.ok) throw new Error("Failed to upload thumb image");
 
         uploadedImages.push({

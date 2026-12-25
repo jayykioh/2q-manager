@@ -83,10 +83,13 @@ export async function POST(req: Request) {
     const uniqueFilename = `${Date.now()}-${randomUUID()}-${sanitizedFilename}`;
     const objectKey = `${folder}/${uniqueFilename}`;
 
+    const cacheControl = "public, max-age=31536000, immutable";
+
     const command = new PutObjectCommand({
       Bucket: process.env.R2_BUCKET_NAME!,
       Key: objectKey,
       ContentType: contentType,
+      CacheControl: cacheControl,
     });
 
     const signedUrl = await getSignedUrl(s3Client, command, { expiresIn: 300 });
@@ -94,6 +97,7 @@ export async function POST(req: Request) {
     return NextResponse.json({
       url: signedUrl,
       key: objectKey,
+      cacheControl,
     });
   } catch (error: unknown) {
     console.error("Presign error:", error);
